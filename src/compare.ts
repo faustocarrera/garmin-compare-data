@@ -1,13 +1,14 @@
 import type { Activity, MetricKey, Series } from './activity';
 
-export type Axis = 'time' | 'distance';
+/** Time and distance count from the start of each activity. Clock is the real time of day. */
+export type Axis = 'time' | 'distance' | 'clock';
 export type Range = [from: number, to: number];
 
 /** Longer silences are drawn as a gap instead of a line (smart recording skips a few seconds). */
 const MAX_GAP_S = 10;
-const GRID_STEP: Record<Axis, number> = { time: 1, distance: 10 };
+const GRID_STEP: Record<Axis, number> = { time: 1, distance: 10, clock: 1 };
 
-const positions = (a: Activity, axis: Axis): Series => (axis === 'time' ? a.time : a.distance);
+const positions = (activity: Activity, axis: Axis): Series => activity[axis];
 
 export function endOf(activity: Activity, axis: Axis): number {
   return positions(activity, axis).reduce<number>((max, x) => Math.max(max, x ?? 0), 0);
@@ -15,20 +16,31 @@ export function endOf(activity: Activity, axis: Axis): number {
 
 /** Positions shared by every activity: each second, or each 10 metres. */
 export function buildGrid(activities: Activity[], axis: Axis): number[] {
-  const end = Math.max(0, ...activities.map((a) => endOf(a, axis)));
+  if (activities.length === 0) return [0];
+  const start = axis === 'clock' ? Math.floor(Math.min(...activities.map((a) => a.clock[0]))) : 0;
+  const end = Math.max(start, ...activities.map((a) => endOf(a, axis)));
   const step = GRID_STEP[axis];
-  return Array.from({ length: Math.floor(end / step) + 1 }, (_, i) => i * step);
+  return Array.from({ length: Math.floor((end - start) / step) + 1 }, (_, i) => start + i * step);
+}
+
+/** Whether all the activities were being recorded at the same moment. */
+export function overlap(activities: Activity[]): boolean {
+  const lastStart = Math.max(...activities.map((a) => a.clock[0]));
+  const firstEnd = Math.min(...activities.map((a) => endOf(a, 'clock')));
+  return lastStart < firstEnd;
 }
 
 /** Put one metric on the shared grid, so that activities line up point by point. */
 export function resample(activity: Activity, metric: MetricKey, axis: Axis, grid: number[]): Series {
   const xs = positions(activity, axis);
   const ys = activity.metrics[metric];
+  // On the clock a pause is a gap; on the other axes it takes no room.
+  const seconds = axis === 'clock' ? activity.clock : activity.time;
   const points: { x: number; y: number; t: number }[] = [];
   for (let i = 0; i < ys.length; i++) {
     const x = xs[i];
     const y = ys[i];
-    if (x != null && y != null) points.push({ x, y, t: activity.time[i] });
+    if (x != null && y != null) points.push({ x, y, t: seconds[i] });
   }
 
   let next = 0;
@@ -95,7 +107,7 @@ export function maximum(activity: Activity, metric: MetricKey): number | null {
 /** Even slices of a range, for the data table. */
 export function splits([from, to]: Range, axis: Axis): Range[] {
   const span = to - from;
-  const sizes = axis === 'time' ? [60, 300, 600, 1800] : [100, 1000, 5000, 10000];
+  const sizes = axis === 'distance' ? [100, 1000, 5000, 10000] : [60, 300, 600, 1800];
   const size = sizes.find((s) => span / s <= 25) ?? sizes[sizes.length - 1];
   const result: Range[] = [];
   for (let x = from; x < to; x += size) result.push([x, Math.min(x + size, to)]);

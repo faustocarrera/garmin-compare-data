@@ -57,7 +57,9 @@ describe('parseFit', () => {
       [40, 'start'],
       [50, 'stopAll'],
     ];
-    expect(parseFit(fit('running', records, events), 'a.fit').time).toEqual([0, 10, 10, 20]);
+    const run = parseFit(fit('running', records, events), 'a.fit');
+    expect(run.time).toEqual([0, 10, 10, 20]);
+    expect(run.clock.map((s) => s - run.clock[0])).toEqual([0, 10, 40, 50]);
   });
 
   it('refuses other files', () => {

@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react';
 import { isOnFoot, readFile } from './activity';
 import { Chart, LineKey, type Line } from './Chart';
-import { buildGrid, resample, type Axis, type Range } from './compare';
-import { metricsFor } from './metrics';
+import { buildGrid, overlap, resample, type Axis, type Range } from './compare';
+import { compareMetric, saveJson } from './export';
+import { metricsFor, type Metric } from './metrics';
 import { averageText, SplitsTable, SummaryTable, type Entry } from './Tables';
 
 const MAX_ACTIVITIES = 8;
+const AXIS_LABELS: Record<Axis, string> = { time: 'Time', distance: 'Distance', clock: 'Clock' };
+const AXIS_HINTS: Record<Axis, string> = {
+  time: 'Every workout starts at 0:00, without pauses',
+  distance: 'Every workout starts at 0 km',
+  clock: 'Real time of day, for one workout recorded by several devices',
+};
 
 export function App() {
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -53,7 +60,12 @@ export function App() {
   };
 
   const hasDistance = entries.some((e) => e.activity.distance.some((d) => d != null));
-  const shownAxis = hasDistance ? axis : 'time';
+  const available: Record<Axis, boolean> = {
+    time: true,
+    distance: hasDistance,
+    clock: overlap(entries.map((e) => e.activity)),
+  };
+  const shownAxis = available[axis] ? axis : 'time';
   const sports = new Set(entries.map((e) => e.activity.sport));
   const onFoot = entries.length > 0 && entries.every((e) => isOnFoot(e.activity));
 
@@ -84,7 +96,21 @@ export function App() {
       ),
     [entries, metrics, shownAxis, grid],
   );
-  const range: Range = zoom ?? [0, grid[grid.length - 1]];
+  const range: Range = zoom ?? [grid[0], grid[grid.length - 1]];
+
+  const exportMetric = (metric: Metric, [first, second]: Line[]) => {
+    const activities = entries.map((e) => e.activity);
+    saveJson(
+      compareMetric({
+        metric,
+        axis: shownAxis,
+        range,
+        grid,
+        reference: { activity: activities[0], values: first.values },
+        other: { activity: activities[1], values: second.values },
+      }),
+    );
+  };
 
   const drop = (event: DragEvent) => {
     event.preventDefault();
@@ -140,14 +166,15 @@ export function App() {
 
           <div className="toolbar">
             <div className="switch" role="group" aria-label="Align by">
-              {(['time', 'distance'] as const).map((option) => (
+              {(['time', 'distance', 'clock'] as const).map((option) => (
                 <button
                   key={option}
                   aria-pressed={shownAxis === option}
-                  disabled={option === 'distance' && !hasDistance}
+                  disabled={!available[option]}
+                  title={AXIS_HINTS[option]}
                   onClick={() => changeAxis(option)}
                 >
-                  {option === 'time' ? 'Time' : 'Distance'}
+                  {AXIS_LABELS[option]}
                 </button>
               ))}
             </div>
@@ -181,6 +208,9 @@ export function App() {
               zoom={zoom}
               onZoom={setZoom}
               dark={dark}
+              onExport={
+                entries.length === 2 ? () => exportMetric(metric, lines[m]) : undefined
+              }
             />
           ))}
 

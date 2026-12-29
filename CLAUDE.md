@@ -18,7 +18,7 @@ also load both files from `samples/` in a browser: the tests don't cover the UI.
 ## How it fits together
 
 ```
-.fit / .zip → activity.ts → compare.ts → metrics.ts → Chart.tsx, Tables.tsx
+.fit / .zip → activity.ts → compare.ts → metrics.ts → Chart.tsx, Tables.tsx, export.ts
               parse         align,       units,       draw
                             average      format
 ```
@@ -30,6 +30,7 @@ also load both files from `samples/` in a browser: the tests don't cover the UI.
 | `src/metrics.ts` | Which metrics are shown, their units and formats |
 | `src/Chart.tsx` | uPlot wrapper: crosshair, zoom, axis range |
 | `src/Tables.tsx` | Summary and splits tables |
+| `src/export.ts` | One chart of two activities → JSON. The format is documented in the README |
 | `src/App.tsx` | State: files, axis, zoom |
 
 To add a metric: `MetricKey` and `parseFit` in `activity.ts`, then `metricsFor`
@@ -41,9 +42,12 @@ in `metrics.ts`. The charts and tables pick it up.
 - **Store what FIT gives, convert late.** `Activity` holds m/s, metres and seconds;
   km/h and pace exist only from `metrics.ts` on.
 - **Running cadence is doubled** in `parseFit`: on foot, FIT counts one leg.
-- **Time leaves out pauses**, using the timer stop/start events.
+- **Time leaves out pauses**, using the timer stop/start events. On the clock axis a
+  pause is a gap, and positions are seconds since 1970, so a grid may not start at 0.
 - **Averages come from the original samples** (`average`), never from the chart
-  grid, so the charts and both tables agree. Speed is distance over time.
+  grid, so the charts, both tables and the export summary agree. Speed is distance
+  over time. Only the export `bands` and `correlation` use the grid: they need both
+  readings at the same moment.
 - **Gaps over 10 s are not interpolated** (`MAX_GAP_S`).
 
 ## Rules for the charts

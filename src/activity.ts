@@ -10,6 +10,8 @@ export interface Activity {
   start: Date;
   /** Seconds since the start for each sample, with pauses taken out. */
   time: number[];
+  /** Real time of each sample, in seconds since 1970. */
+  clock: number[];
   /** Metres since the start for each sample. Never goes down. */
   distance: Series;
   /** bpm, rpm (spm on foot), watts and m/s. A missing reading is null, never 0. */
@@ -66,6 +68,7 @@ export function parseFit(bytes: Uint8Array, name: string): Activity {
     sport,
     start: new Date(startMs),
     time,
+    clock: records.map((r) => r.ms / 1000),
     distance,
     metrics: {
       heartRate: records.map((r) => r.heartRate || null),

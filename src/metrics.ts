@@ -12,6 +12,10 @@ export interface Metric {
   /** Lower is better, so the axis is turned upside down. */
   reversed?: boolean;
   ticks?: number[];
+  /** Width of the bands in the export, in chart values. */
+  band: number;
+  /** Unit in the export, when the values there are not written like on the chart. */
+  exportUnit?: string;
 }
 
 const whole = (value: number) => String(Math.round(value));
@@ -22,7 +26,7 @@ const MIN_PACE_SPEED = 1000 / (20 * 60);
 
 export function metricsFor(onFoot: boolean): Metric[] {
   return [
-    { key: 'heartRate', label: 'Heart rate', unit: 'bpm', toChart: same, format: whole },
+    { key: 'heartRate', label: 'Heart rate', unit: 'bpm', toChart: same, format: whole, band: 10 },
     onFoot
       ? {
           key: 'speed',
@@ -32,6 +36,8 @@ export function metricsFor(onFoot: boolean): Metric[] {
           format: formatPace,
           reversed: true,
           ticks: [5, 10, 15, 30, 60, 120, 300],
+          band: 30,
+          exportUnit: 's/km',
         }
       : {
           key: 'speed',
@@ -39,9 +45,17 @@ export function metricsFor(onFoot: boolean): Metric[] {
           unit: 'km/h',
           toChart: (v) => v * 3.6,
           format: (v) => v.toFixed(1),
+          band: 5,
         },
-    { key: 'cadence', label: 'Cadence', unit: onFoot ? 'spm' : 'rpm', toChart: same, format: whole },
-    { key: 'power', label: 'Power', unit: 'W', toChart: same, format: whole },
+    {
+      key: 'cadence',
+      label: 'Cadence',
+      unit: onFoot ? 'spm' : 'rpm',
+      toChart: same,
+      format: whole,
+      band: 10,
+    },
+    { key: 'power', label: 'Power', unit: 'W', toChart: same, format: whole, band: 50 },
   ];
 }
 
@@ -62,8 +76,16 @@ export function formatTime(seconds: number): string {
 
 export const formatKm = (metres: number) => `${(metres / 1000).toFixed(2)} km`;
 
-export const formatPosition = (x: number, axis: Axis) =>
-  axis === 'time' ? formatTime(x) : formatKm(x);
+/** Seconds since 1970 as the local time of day. */
+export function formatClock(seconds: number): string {
+  const date = new Date(Math.round(seconds) * 1000);
+  return [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(':');
+}
+
+export function formatPosition(x: number, axis: Axis): string {
+  if (axis === 'distance') return formatKm(x);
+  return axis === 'clock' ? formatClock(x) : formatTime(x);
+}
 
 export function formatDelta(delta: number, format: (value: number) => string): string {
   const text = format(Math.abs(delta));

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import uPlot from 'uplot';
 import type { Series } from './activity';
 import type { Axis, Range } from './compare';
-import { formatPosition, formatTime, type Metric } from './metrics';
+import { formatPosition, type Metric } from './metrics';
 
 export interface Line {
   id: string;
@@ -21,15 +21,20 @@ interface Props {
   zoom: Range | null;
   onZoom: (range: Range | null) => void;
   dark: boolean;
+  /** Missing when there are not exactly two activities to compare. */
+  onExport?: () => void;
 }
 
 const HEIGHT = 210;
+const TIME_TICKS = [1, 5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
 const X_TICKS: Record<Axis, number[]> = {
-  time: [1, 5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200],
+  time: TIME_TICKS,
+  clock: TIME_TICKS,
   distance: [10, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000],
 };
 
-export function Chart({ metric, axis, grid, lines, averages, zoom, onZoom, dark }: Props) {
+export function Chart(props: Props) {
+  const { metric, axis, grid, lines, averages, zoom, onZoom, dark, onExport } = props;
   const box = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
   const zoomRef = useRef(zoom);
@@ -53,7 +58,7 @@ export function Chart({ metric, axis, grid, lines, averages, zoom, onZoom, dark 
         height: HEIGHT,
         legend: { show: false },
         scales: {
-          x: { time: false, range: () => zoomRef.current ?? [0, grid[grid.length - 1]] },
+          x: { time: false, range: () => zoomRef.current ?? [grid[0], grid[grid.length - 1]] },
           y: {
             dir: metric.reversed ? -1 : 1,
             range: () => valueRange(lines, grid, zoomRef.current, !!metric.reversed),
@@ -66,7 +71,9 @@ export function Chart({ metric, axis, grid, lines, averages, zoom, onZoom, dark 
             grid: { show: false },
             incrs: X_TICKS[axis],
             values: (_, ticks) =>
-              ticks.map((x) => (axis === 'time' ? formatTime(x) : `${+(x / 1000).toFixed(2)} km`)),
+              ticks.map((x) =>
+                axis === 'distance' ? `${+(x / 1000).toFixed(2)} km` : formatPosition(x, axis),
+              ),
           },
           {
             ...axisStyle,
@@ -130,7 +137,7 @@ export function Chart({ metric, axis, grid, lines, averages, zoom, onZoom, dark 
   }, [metric, axis, grid, lines, onZoom, dark]);
 
   useEffect(() => {
-    const [min, max] = zoom ?? [0, grid[grid.length - 1]];
+    const [min, max] = zoom ?? [grid[0], grid[grid.length - 1]];
     plot.current?.setScale('x', { min, max });
   }, [zoom, grid]);
 
@@ -155,6 +162,15 @@ export function Chart({ metric, axis, grid, lines, averages, zoom, onZoom, dark 
               </span>
             );
           })}
+          <button
+            className="export"
+            aria-label={`Export ${metric.label} as JSON`}
+            title={onExport ? 'Save what the chart shows' : 'The export compares exactly two activities'}
+            disabled={!onExport}
+            onClick={onExport}
+          >
+            Export JSON
+          </button>
         </div>
       </div>
       <div ref={box} />

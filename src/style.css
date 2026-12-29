@@ -168,9 +168,13 @@ button:disabled {
   border-radius: 8px 0 0 8px;
 }
 
+.switch button:not(:first-child) {
+  border-left: 0;
+  border-radius: 0;
+}
+
 .switch button:last-child {
   border-radius: 0 8px 8px 0;
-  border-left: 0;
 }
 
 .switch button[aria-pressed='true'] {
@@ -219,8 +223,14 @@ button:disabled {
 .readout {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px 16px;
   font-variant-numeric: tabular-nums;
+}
+
+.readout .export {
+  padding: 1px 10px;
+  font-size: 13px;
 }
 
 .readout .position {

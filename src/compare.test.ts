@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Activity, Series } from './activity';
-import { average, buildGrid, resample, splits } from './compare';
+import { average, buildGrid, overlap, resample, splits } from './compare';
 import { formatDelta, formatPace, formatTime } from './metrics';
 
 function activity(time: number[], distance: Series, heartRate: Series, cadence: Series = []): Activity {
@@ -10,6 +10,7 @@ function activity(time: number[], distance: Series, heartRate: Series, cadence: 
     sport: 'running',
     start: new Date(0),
     time,
+    clock: time.map((t) => 1000 + t),
     distance,
     metrics: { heartRate, cadence, power: none, speed: none },
     duration: 0,
@@ -41,6 +42,28 @@ it('builds a grid as long as the longest activity', () => {
   const long = activity([0, 4], [0, 25], [1, 1]);
   expect(buildGrid([short, long], 'time')).toEqual([0, 1, 2, 3, 4]);
   expect(buildGrid([short, long], 'distance')).toEqual([0, 10, 20]);
+});
+
+describe('clock', () => {
+  const early = activity([0, 1, 2, 3], [0, 1, 2, 3], [100, 101, 102, 103]);
+  const late = { ...activity([0, 1, 2], [0, 1, 2], [102, 103, 104]), clock: [1002, 1003, 1004] };
+
+  it('lines up activities that started at different moments', () => {
+    const grid = buildGrid([late, early], 'clock');
+    expect(grid).toEqual([1000, 1001, 1002, 1003, 1004]);
+    expect(resample(early, 'heartRate', 'clock', grid)).toEqual([100, 101, 102, 103, null]);
+    expect(resample(late, 'heartRate', 'clock', grid)).toEqual([null, null, 102, 103, 104]);
+  });
+
+  it('shows a pause as a gap', () => {
+    const paused = { ...activity([0, 1, 2], [0, 1, 2], [100, 100, 100]), clock: [1000, 1001, 1060] };
+    expect(resample(paused, 'heartRate', 'clock', [1001, 1030, 1060])).toEqual([100, null, 100]);
+  });
+
+  it('needs activities recorded at the same moment', () => {
+    expect(overlap([early, late])).toBe(true);
+    expect(overlap([early, { ...late, clock: [2000, 2001, 2002] }])).toBe(false);
+  });
 });
 
 describe('average', () => {
