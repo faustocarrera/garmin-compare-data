@@ -1,5 +1,8 @@
+node_modules/
+dist/
 .env/*
 .vscode/*
-__pycache__/*
-*.pyc
 source/*
+# activity files hold personal data (GPS, heart rate): only the samples are kept
+*.fit
+!samples/*.fit
