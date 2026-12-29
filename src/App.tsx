@@ -4,7 +4,7 @@ import { Chart, LineKey, type Line } from './Chart';
 import { buildGrid, overlap, resample, type Axis, type Range } from './compare';
 import { compareMetric, saveJson } from './export';
 import { metricsFor, type Metric } from './metrics';
-import { averageText, SplitsTable, SummaryTable, type Entry } from './Tables';
+import { ActivityDate, averageText, SplitsTable, SummaryTable, type Entry } from './Tables';
 
 const MAX_ACTIVITIES = 8;
 const AXIS_LABELS: Record<Axis, string> = { time: 'Time', distance: 'Distance', clock: 'Clock' };
@@ -184,12 +184,14 @@ export function App() {
               <span className="hint">Drag on a chart to zoom</span>
             )}
             <ul className="legend">
-              {entries.map(({ id, slot, activity }) => (
-                <li key={id}>
-                  <LineKey slot={slot} />
-                  {activity.name}
-                  <span className="hint">{activity.start.toLocaleDateString()}</span>
-                  <button aria-label={`Remove ${activity.name}`} onClick={() => remove(id)}>
+              {entries.map((entry) => (
+                <li key={entry.id}>
+                  <LineKey slot={entry.slot} />
+                  <ActivityDate entry={entry} entries={entries} />
+                  <button
+                    aria-label={`Remove ${entry.activity.name}`}
+                    onClick={() => remove(entry.id)}
+                  >
                     ×
                   </button>
                 </li>

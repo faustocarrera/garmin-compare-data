@@ -82,6 +82,13 @@ export function formatClock(seconds: number): string {
   return [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(':');
 }
 
+/** Date of a workout, with the time of day when another one started on the same date. */
+export function formatStart(start: Date, all: Date[]): string {
+  const date = start.toLocaleDateString();
+  const sameDate = all.filter((other) => other.toLocaleDateString() === date);
+  return sameDate.length > 1 ? `${date} ${formatClock(start.getTime() / 1000)}` : date;
+}
+
 export function formatPosition(x: number, axis: Axis): string {
   if (axis === 'distance') return formatKm(x);
   return axis === 'clock' ? formatClock(x) : formatTime(x);

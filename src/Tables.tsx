@@ -1,7 +1,7 @@
 import type { Activity } from './activity';
 import { average, maximum, splits, type Axis, type Range } from './compare';
 import { LineKey } from './Chart';
-import { formatDelta, formatKm, formatPosition, formatTime, type Metric } from './metrics';
+import { formatDelta, formatKm, formatPosition, formatStart, formatTime, type Metric } from './metrics';
 
 export interface Entry {
   id: string;
@@ -10,10 +10,22 @@ export interface Entry {
   activity: Activity;
 }
 
-const ActivityHead = ({ entry }: { entry: Entry }) => (
+interface ActivityProps {
+  entry: Entry;
+  entries: Entry[];
+}
+
+/** An activity goes by its date. The file name is in the tooltip. */
+export const ActivityDate = ({ entry, entries }: ActivityProps) => (
+  <span title={entry.activity.name}>
+    {formatStart(entry.activity.start, entries.map((e) => e.activity.start))}
+  </span>
+);
+
+const ActivityHead = ({ entry, entries }: ActivityProps) => (
   <th scope="col">
     <LineKey slot={entry.slot} />
-    {entry.activity.name}
+    <ActivityDate entry={entry} entries={entries} />
   </th>
 );
 
@@ -63,7 +75,7 @@ export function SummaryTable({ entries, metrics }: { entries: Entry[]; metrics: 
           <tr>
             <td />
             {entries.map((entry) => (
-              <ActivityHead key={entry.id} entry={entry} />
+              <ActivityHead key={entry.id} entry={entry} entries={entries} />
             ))}
             {showDifference && <th scope="col">Difference</th>}
           </tr>
@@ -116,7 +128,9 @@ export function SplitsTable({ entries, metrics, axis, range }: SplitsProps) {
         <tr>
           <th scope="col">From</th>
           {metrics.map((metric) =>
-            entries.map((entry) => <ActivityHead key={metric.key + entry.id} entry={entry} />),
+            entries.map((entry) => (
+              <ActivityHead key={metric.key + entry.id} entry={entry} entries={entries} />
+            )),
           )}
         </tr>
       </thead>
