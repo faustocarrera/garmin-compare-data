@@ -1,0 +1,219 @@
+import { useCallback, useEffect, useMemo, useState, type DragEvent } from 'react';
+import { isOnFoot, readFile } from './activity';
+import { Chart, LineKey, type Line } from './Chart';
+import { buildGrid, resample, type Axis, type Range } from './compare';
+import { metricsFor } from './metrics';
+import { averageText, SplitsTable, SummaryTable, type Entry } from './Tables';
+
+const MAX_ACTIVITIES = 8;
+
+export function App() {
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [axis, setAxis] = useState<Axis>('time');
+  const [zoom, setZoom] = useState<Range | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [showSplits, setShowSplits] = useState(false);
+  const dark = useDarkMode();
+
+  const addFiles = useCallback(async (files: File[]) => {
+    const problems: string[] = [];
+    const read = await Promise.all(
+      files.map(async (file) => {
+        try {
+          return await readFile(file);
+        } catch (error) {
+          problems.push(`${file.name}: ${error instanceof Error ? error.message : error}`);
+          return [];
+        }
+      }),
+    );
+    const activities = read.flat();
+    setEntries((current) => {
+      const next = [...current];
+      for (const activity of activities) {
+        const slot = freeSlot(next);
+        if (slot == null) break;
+        next.push({ id: crypto.randomUUID(), slot, activity });
+      }
+      return next;
+    });
+    setErrors(problems);
+    if (activities.length > 0) setZoom(null);
+  }, []);
+
+  const remove = (id: string) => {
+    setEntries((current) => current.filter((entry) => entry.id !== id));
+    setZoom(null);
+  };
+
+  const changeAxis = (next: Axis) => {
+    setAxis(next);
+    setZoom(null);
+  };
+
+  const hasDistance = entries.some((e) => e.activity.distance.some((d) => d != null));
+  const shownAxis = hasDistance ? axis : 'time';
+  const sports = new Set(entries.map((e) => e.activity.sport));
+  const onFoot = entries.length > 0 && entries.every((e) => isOnFoot(e.activity));
+
+  const metrics = useMemo(
+    () =>
+      metricsFor(onFoot).filter(({ key }) =>
+        entries.some((e) => e.activity.metrics[key].some((v) => v != null)),
+      ),
+    [entries, onFoot],
+  );
+  const grid = useMemo(
+    () => buildGrid(entries.map((e) => e.activity), shownAxis),
+    [entries, shownAxis],
+  );
+  const lines = useMemo(
+    () =>
+      metrics.map((metric) =>
+        entries.map(
+          ({ id, slot, activity }): Line => ({
+            id,
+            slot,
+            name: activity.name,
+            values: resample(activity, metric.key, shownAxis, grid).map((v) =>
+              v == null ? null : metric.toChart(v),
+            ),
+          }),
+        ),
+      ),
+    [entries, metrics, shownAxis, grid],
+  );
+  const range: Range = zoom ?? [0, grid[grid.length - 1]];
+
+  const drop = (event: DragEvent) => {
+    event.preventDefault();
+    setDragging(false);
+    void addFiles([...event.dataTransfer.files]);
+  };
+
+  return (
+    <main
+      className={dragging ? 'dragging' : ''}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={drop}
+    >
+      <h1>Workout compare</h1>
+
+      <label className={entries.length > 0 ? 'drop compact' : 'drop'}>
+        <input
+          type="file"
+          multiple
+          accept=".fit,.zip"
+          onChange={(event) => {
+            void addFiles([...(event.target.files ?? [])]);
+            event.target.value = '';
+          }}
+        />
+        <strong>{entries.length > 0 ? 'Add more files' : 'Drop two or more workouts here'}</strong>
+        <span>or click to choose .fit files, or the .zip from Garmin Connect</span>
+      </label>
+
+      {errors.length > 0 && (
+        <ul className="notice" role="alert">
+          {errors.map((error) => (
+            <li key={error}>⚠ {error}</li>
+          ))}
+        </ul>
+      )}
+      {entries.length === MAX_ACTIVITIES && (
+        <p className="notice">⚠ {MAX_ACTIVITIES} activities is the most that fit on a chart.</p>
+      )}
+      {sports.size > 1 && (
+        <p className="notice">⚠ These are different sports, so the comparison may not mean much.</p>
+      )}
+
+      {entries.length > 0 && (
+        <>
+          <SummaryTable entries={entries} metrics={metrics} />
+
+          <div className="toolbar">
+            <div className="switch" role="group" aria-label="Align by">
+              {(['time', 'distance'] as const).map((option) => (
+                <button
+                  key={option}
+                  aria-pressed={shownAxis === option}
+                  disabled={option === 'distance' && !hasDistance}
+                  onClick={() => changeAxis(option)}
+                >
+                  {option === 'time' ? 'Time' : 'Distance'}
+                </button>
+              ))}
+            </div>
+            {zoom ? (
+              <button onClick={() => setZoom(null)}>Reset zoom</button>
+            ) : (
+              <span className="hint">Drag on a chart to zoom</span>
+            )}
+            <ul className="legend">
+              {entries.map(({ id, slot, activity }) => (
+                <li key={id}>
+                  <LineKey slot={slot} />
+                  {activity.name}
+                  <span className="hint">{activity.start.toLocaleDateString()}</span>
+                  <button aria-label={`Remove ${activity.name}`} onClick={() => remove(id)}>
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {metrics.map((metric, m) => (
+            <Chart
+              key={metric.key}
+              metric={metric}
+              axis={shownAxis}
+              grid={grid}
+              lines={lines[m]}
+              averages={entries.map((e) => averageText(e.activity, metric, shownAxis, range))}
+              zoom={zoom}
+              onZoom={setZoom}
+              dark={dark}
+            />
+          ))}
+
+          <details
+            className="card scroll"
+            open={showSplits}
+            onToggle={(event) => setShowSplits(event.currentTarget.open)}
+          >
+            <summary>Splits as a table</summary>
+            {showSplits && (
+              <SplitsTable entries={entries} metrics={metrics} axis={shownAxis} range={range} />
+            )}
+          </details>
+        </>
+      )}
+    </main>
+  );
+}
+
+function freeSlot(entries: Entry[]): number | null {
+  for (let slot = 0; slot < MAX_ACTIVITIES; slot++) {
+    if (!entries.some((entry) => entry.slot === slot)) return slot;
+  }
+  return null;
+}
+
+function useDarkMode(): boolean {
+  const [query] = useState(() => matchMedia('(prefers-color-scheme: dark)'));
+  const [dark, setDark] = useState(query.matches);
+  useEffect(() => {
+    const update = () => setDark(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, [query]);
+  return dark;
+}

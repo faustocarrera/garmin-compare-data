@@ -1,0 +1,269 @@
+:root {
+  color-scheme: light dark;
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e7e7e7;
+  --border: rgba(11, 11, 11, 0.1);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0b0b0b;
+    --surface: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --border: rgba(255, 255, 255, 0.1);
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+main {
+  max-width: 1200px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-weight: 600;
+}
+
+h1 {
+  font-size: 22px;
+}
+
+h2 {
+  font-size: 15px;
+}
+
+.unit,
+.hint {
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 240px;
+  padding: 12px 16px;
+  text-align: center;
+  color: var(--text-secondary);
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.drop strong {
+  color: var(--text-primary);
+}
+
+.drop.compact {
+  flex-flow: row wrap;
+  min-height: 0;
+}
+
+.drop input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.drop:hover,
+.drop:focus-within,
+.dragging .drop {
+  border-color: var(--series-1);
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 16px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 0;
+  background: var(--page);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  padding: 5px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.switch {
+  display: flex;
+}
+
+.switch button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.switch button:last-child {
+  border-radius: 0 8px 8px 0;
+  border-left: 0;
+}
+
+.switch button[aria-pressed='true'] {
+  background: var(--text-primary);
+  color: var(--surface);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.legend .hint {
+  margin-left: 6px;
+}
+
+.legend button {
+  margin-left: 4px;
+  padding: 0 7px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+}
+
+.line-key {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+}
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.readout .position {
+  color: var(--text-secondary);
+}
+
+.u-hz .u-cursor-x {
+  border-right: 1px solid var(--text-secondary);
+}
+
+.u-select {
+  background: var(--text-primary);
+  opacity: 0.1;
+}
+
+table {
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 5px 24px 5px 0;
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+thead th {
+  color: var(--text-secondary);
+}
+
+th[scope='row'],
+th[scope='col']:first-child {
+  text-align: left;
+}
+
+tbody tr {
+  border-top: 1px solid var(--grid);
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
